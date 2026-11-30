@@ -525,12 +525,13 @@ Semua respons diberi tag `[CMD]`, contoh:
 [CMD] api1 ADC=28171 | baseline=28171 | threshold=26171 | aman
 ```
 
-Cara mengirim:
+Cara mengirim — **Serial Monitor Arduino IDE**:
 
-- **Web** — menu **Monitor Serial** di drawer (Web Serial API): tombol Hubungkan → pilih port ESP32 → tombol `GAS` / `SUHU` / `API` atau input bebas. Hanya **Chrome/Edge desktop** (butuh HTTPS; situs web.app sudah HTTPS).
-- **Arduino IDE** — Serial Monitor 115200, ketik perintah lalu Enter.
+1. Buka **Arduino IDE** → **Tools → Serial Monitor**.
+2. Set baud rate **115200** dan line ending **Newline** (atau "Both NL & CR").
+3. Ketik `GAS`, `SUHU`, atau `API` lalu tekan **Enter** — laporan `[CMD]` muncul langsung.
 
-> Satu port COM tidak bisa dipakai dua aplikasi: **tutup Serial Monitor Arduino IDE** sebelum menghubungkan dari web. Menutup modal Monitor Serial otomatis melepaskan port.
+> Tidak perlu menu tambahan di web. Pastikan hanya Arduino IDE yang membuka port COM saat mengirim perintah.
 
 ---
 

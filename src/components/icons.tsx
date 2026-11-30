@@ -391,31 +391,3 @@ export function Chip3D({ className }: IconProps) {
   );
 }
 
-// ===================== Terminal / monitor serial =====================
-export function Terminal3D({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} xmlns="http://www.w3.org/2000/svg" aria-hidden>
-      <defs>
-        <linearGradient id="tm-body" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#334155" />
-          <stop offset="1" stopColor="#0f172a" />
-        </linearGradient>
-        <linearGradient id="tm-screen" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#052e2b" />
-          <stop offset="1" stopColor="#021716" />
-        </linearGradient>
-      </defs>
-      {/* badan layar */}
-      <rect x="2.4" y="3.6" width="19.2" height="14.2" rx="2.4" fill="url(#tm-body)" stroke="#64748b" strokeWidth="0.6" />
-      <rect x="4.2" y="5.4" width="15.6" height="10.6" rx="1.4" fill="url(#tm-screen)" />
-      {/* isi terminal */}
-      <path d="M6.4 8.2l2.2 1.9-2.2 1.9" stroke="#34d399" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M10.6 12h4.2" stroke="#6ee7b7" strokeWidth="1.3" strokeLinecap="round" />
-      <path d="M7.6 15.6h3" stroke="#94a3b8" strokeWidth="1.1" strokeLinecap="round" opacity="0.7" />
-      {/* kaki stand */}
-      <path d="M8.4 20.4h7.2" stroke="#475569" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M12 17.8v2.6" stroke="#475569" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-

@@ -143,8 +143,8 @@ jalan tanpa layar (log `[LCD] TIDAK TERDETEKSI`).
 ## 6. Monitor Serial — perintah `GAS` / `SUHU` / `API`
 
 Task **SerialCmd** membaca baris teks dari Serial **115200 baud** (case-insensitive,
-diakhiri Enter). Cocok dipakai dari Serial Monitor Arduino IDE **atau** menu
-**Monitor Serial** di dashboard web (Web Serial API, Chrome/Edge desktop).
+diakhiri Enter) — dikirim dari **Serial Monitor Arduino IDE** (Tools → Serial
+Monitor, baud 115200, line ending Newline). Tidak ada menu serial di web.
 
 | Perintah | Isi laporan (`[CMD]`) |
 |---|---|
@@ -162,8 +162,7 @@ diakhiri Enter). Cocok dipakai dari Serial Monitor Arduino IDE **atau** menu
 [CMD] api1 ADC=28171 | baseline=28171 | threshold=26171 | aman
 ```
 
-> Port COM hanya bisa dibuka satu aplikasi — tutup Serial Monitor Arduino IDE
-> sebelum menekan **Hubungkan** di menu web.
+> Pastikan hanya Arduino IDE yang membuka port COM saat mengirim perintah.
 
 ## 7. Verifikasi koneksi ke web
 
