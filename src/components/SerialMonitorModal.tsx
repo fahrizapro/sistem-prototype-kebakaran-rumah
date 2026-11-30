@@ -148,6 +148,8 @@ export function SerialMonitorModal({ open, onClose }: { open: boolean; onClose: 
       } catch {
         /* abaikan */
       }
+      // beri kesempatan readLoop melepas lock sebelum port ditutup
+      await new Promise((r) => setTimeout(r, 80));
     }
     const port = portRef.current;
     portRef.current = null;
