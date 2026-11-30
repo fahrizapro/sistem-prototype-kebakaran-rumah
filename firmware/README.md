@@ -15,7 +15,8 @@ Firmware ini **identik untuk semua perangkat** — perbedaan tiap ESP32 hanya pa
 | Task | Core | Tugas |
 |---|---|---|
 | **Kontrol** (prio 3) | Core 1 (APP) | Baca DS18B20 (asinkron), MQ2/MQ6, ADS1115 (api 1–4) → fuzzy Mamdani → relay sprinkler & kipas → buzzer. **Tidak pernah menyentuh jaringan** — kontrol tetap jalan walau WiFi putus. |
-| **Komunikasi** (prio 2) | Core 0 (PRO) | WiFi + reconnect, push status (2 s), poll actuators (1,5 s), settings (30 s), meta (60 s), tulis events, kirim Telegram (cooldown 60 s). |
+| **Komunikasi** (prio 2) | Core 0 (PRO) | WiFi + reconnect, push status (500 ms), poll actuators (500 ms), settings (30 s), meta (60 s), tulis events, kirim Telegram (cooldown). |
+| **SerialCmd** (prio 1) | Core 0 (PRO) | Membaca perintah Serial `GAS` / `SUHU` / `API` lalu mencetak laporan ber-tag `[CMD]`. |
 
 Sinkronisasi: `dataMx` (mutex) melindungi struct sensor/pengaturan/perintah;
 `outQueue` (FreeRTOS queue) membawa log kejadian & permintaan Telegram dari
@@ -29,6 +30,9 @@ menunda reaksi aktuator.
    - **ArduinoJson** (Benoit Blanchon, v7.x)
    - **OneWire** (Paul Stoffregen) + **DallasTemperature** (Miles Burton)
    - **Adafruit ADS1X15** (+ **Adafruit BusIO**)
+   - **Adafruit GFX Library** + **Adafruit SSD1306** (OLED)
+   Cara cepat: ekstrak [`libraries.zip`](libraries.zip) ke folder
+   `Documents/Arduino/libraries` (isi 7 library di atas).
 3. Tidak perlu library Firebase — komunikasi memakai REST HTTPS langsung.
 
 ## 2. Konfigurasi (bagian atas `fireguard_esp32.ino`)
@@ -55,6 +59,7 @@ menunda reaksi aktuator.
 | MQ6 AO | ADC1_CH1 | GPIO 2 | idem divider 10k/10k |
 | Relay IN1–IN4 | Digital out | GPIO 10, 11, 12, 13 | sprinkler 1–4 |
 | Relay IN5 | Digital out | GPIO 14 | kipas (fan1) |
+| Relay IN6 | Digital out | GPIO 15 | lampu — kontak **NC**: relay OFF = lampu ON, api terdeteksi = relay ON = lampu MATI |
 | OLED SSD1306 128x32 | I2C 0x3C | **SDA=GPIO 8, SCL=GPIO 9** (satu bus dengan ADS1115) | alamat beda (ADS 0x48 / OLED 0x3C) → aman berbagi; akses diserialkan mutex `i2cMx` |
 | Relay VCC/GND | — | 5V / GND common | — |
 
@@ -99,6 +104,9 @@ jalan tanpa layar (log `[LCD] TIDAK TERDETEKSI`).
   per channel tampil di log `[DBG]` tiap 10 dtk. Untuk mode manual, set
   `FIRE_THRESHOLD_AUTO 0` + isi `FIRE_THRESHOLD`.
 - **Relay**: modul Anda aktif-LOW (`RELAY_ACTIVE_LOW 1` — IN = LOW → relay ON).
+  Relay IN6 (GPIO 15) mengendalikan lampu lewat kontak **NC**: normal relay OFF →
+  NC tertutup → lampu ON; api di titik mana pun → `relayWrite(PIN_RELAY_LAMP, fireAny)`
+  → relay AKTIF → NC terbuka → **lampu MATI**.
 - **Buzzer**: dikendalikan transistor **BC548 NPN** (GPIO HIGH → buzzer bunyi,
   `BUZZER_ACTIVE_HIGH 1`) — pola **beep berdenyut** saat BAHAYA, 2 blip saat
   masuk PERINGATAN. Bunyi terus-menerus (bukan denyut) = polaritas salah.
@@ -132,7 +140,32 @@ jalan tanpa layar (log `[LCD] TIDAK TERDETEKSI`).
   semua penerima di `settings/telegram` (cooldown 60 detik).
 - **Log kejadian** dikirim ke `events` setiap perubahan level + saat boot.
 
-## 6. Verifikasi koneksi ke web
+## 6. Monitor Serial — perintah `GAS` / `SUHU` / `API`
+
+Task **SerialCmd** membaca baris teks dari Serial **115200 baud** (case-insensitive,
+diakhiri Enter). Cocok dipakai dari Serial Monitor Arduino IDE **atau** menu
+**Monitor Serial** di dashboard web (Web Serial API, Chrome/Edge desktop).
+
+| Perintah | Isi laporan (`[CMD]`) |
+|---|---|
+| `GAS` | ADC mentah + tegangan pin & AO + `R0` + ppm MQ-2 (asap) & MQ-6 (gas) |
+| `SUHU` | raw 16-bit DS18B20 (`raw × 0,0625 = °C`) + suhu |
+| `API` | ADC ADS1115 ch0–3 + baseline + threshold + status api per titik |
+
+```
+[CMD] ===== GAS: ADC & ppm =====
+[CMD] MQ-2 (asap) ADC=1450 | 0.151 V di pin | 0.302 V di AO | R0=1379 ohm | 4.6 ppm
+[CMD] MQ-6 (gas ) ADC=1449 | 0.151 V di pin | 0.302 V di AO | R0=1481 ohm | 4.6 ppm
+[CMD] ===== SUHU: DS18B20 =====
+[CMD] raw=401 (0x0191) | suhu=25.06 C
+[CMD] ===== API: ADS1115 4 titik =====
+[CMD] api1 ADC=28171 | baseline=28171 | threshold=26171 | aman
+```
+
+> Port COM hanya bisa dibuka satu aplikasi — tutup Serial Monitor Arduino IDE
+> sebelum menekan **Hubungkan** di menu web.
+
+## 7. Verifikasi koneksi ke web
 
 1. Serial Monitor 115200 — pastikan: `ADS1115 siap`, `WiFi Terhubung`,
    `Pengaturan diperbarui`, `Nama perangkat`, `Task Kontrol & Komunikasi berjalan`.
@@ -141,14 +174,14 @@ jalan tanpa layar (log `[LCD] TIDAK TERDETEKSI`).
 3. Uji aktuator dari web: kipas Manual → BOOST → relay IN5 ON.
 4. Uji notifikasi: tombol **Kirim Uji** di menu Notifikasi Telegram.
 
-## 7. Keamanan (opsional, untuk produksi)
+## 8. Keamanan (opsional, untuk produksi)
 
 Saat ini rules RTDB terbuka (demo). Jika nanti dikunci:
 1. Project settings → Service accounts → **Database secrets** → salin secret.
 2. Isi `FIREBASE_DB_SECRET`.
 3. Untuk HTTPS ketat, ganti `tlsClient.setInsecure()` dengan sertifikat Google.
 
-## 8. Troubleshooting cepat
+## 9. Troubleshooting cepat
 
 | Gejala | Cek |
 |---|---|

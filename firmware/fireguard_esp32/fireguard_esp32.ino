@@ -73,6 +73,8 @@
 #define PIN_RELAY_SPR3 12    // relay IN3 → sprinkler 3
 #define PIN_RELAY_SPR4 13    // relay IN4 → sprinkler 4
 #define PIN_RELAY_FAN  14    // relay IN5 → kipas (fan1)
+#define PIN_RELAY_LAMP 15    // relay IN6 → lampu (kontak NC: relay OFF = lampu ON,
+                             // relay AKTIF = NC terbuka = lampu MATI)
 
 // =====================================================================
 //  2b. OLED SSD1306 — DIPASANG DI BUS Wire YANG SAMA DENGAN ADS1115
@@ -975,6 +977,10 @@ void taskKontrol(void *) {
       // FLOW = mode pelan, relay sengaja dibiarkan MATI.
       relayWrite(PIN_RELAY_FAN, pwm >= 100);
 
+      // Lampu darurat — kontak NC: relay OFF → lampu ON (normal),
+      // api terdeteksi di titik mana pun → relay AKTIF → NC terbuka → lampu MATI.
+      relayWrite(PIN_RELAY_LAMP, fireAny);
+
       // buzzer: beep berdenyut saat BAHAYA (500ms on/off); 2 blip saat PERINGATAN
 #if BUZZER_ENABLE
       bool phase = (millis() / BUZZER_PATTERN_MS) % 2 == 0;   // denyut
@@ -1257,6 +1263,80 @@ void taskLayar(void *) {
   }
 }
 
+// =====================================================================
+//  MONITOR SERIAL — perintah teks dari Serial Monitor Arduino ATAU
+//  menu "Monitor Serial" di web (Web Serial API, 115200 baud).
+//  Perintah (tanpa parameter, case-insensitive, diakhiri Enter):
+//    GAS   → ADC mentah + tegangan + ppm MQ-2 (asap) & MQ-6 (gas)
+//    SUHU  → nilai raw 16-bit DS18B20 + suhu °C
+//    API   → ADC ADS1115 4 titik + baseline + threshold + status api
+//  Semua respons diberi tag [CMD] agar mudah dicari di console.
+// =====================================================================
+void cmdGas() {
+  int   raw2 = analogRead(PIN_MQ2);
+  int   raw6 = analogRead(PIN_MQ6);
+  float v2   = vAdcOf(PIN_MQ2);
+  float v6   = vAdcOf(PIN_MQ6);
+  float smoke = readMQ(PIN_MQ2, MQ2_RL, mq2R0, MQ2_A, MQ2_B, MQ2_CLEAN_AIR_RATIO, MQ2_R0_FALLBACK, "MQ2");
+  float gas   = readMQ(PIN_MQ6, MQ6_RL, mq6R0, MQ6_A, MQ6_B, MQ6_CLEAN_AIR_RATIO, MQ6_R0_FALLBACK, "MQ6");
+
+  Serial.println("[CMD] ===== GAS: ADC & ppm =====");
+  Serial.printf("[CMD] MQ-2 (asap) ADC=%d | %.3f V di pin | %.3f V di AO | R0=%.0f ohm | %.1f ppm\n",
+                raw2, v2, v2 * MQ_DIVIDER, mq2R0, smoke);
+  Serial.printf("[CMD] MQ-6 (gas ) ADC=%d | %.3f V di pin | %.3f V di AO | R0=%.0f ohm | %.1f ppm\n",
+                raw6, v6, v6 * MQ_DIVIDER, mq6R0, gas);
+}
+
+void cmdSuhu() {
+  float t;
+  xSemaphoreTake(dataMx, portMAX_DELAY);
+  t = snap.temp;
+  xSemaphoreGive(dataMx);
+
+  int16_t raw = (int16_t)lroundf(t * 16.0f);   // 0,0625 °C per LSB (12-bit)
+  Serial.println("[CMD] ===== SUHU: DS18B20 =====");
+  Serial.printf("[CMD] raw=%d (0x%04X) | suhu=%.2f C\n",
+                raw, (unsigned)(uint16_t)raw, t);
+}
+
+void cmdApi() {
+  Serial.println("[CMD] ===== API: ADS1115 4 titik =====");
+  for (int i = 0; i < 4; i++) {
+    int16_t raw = adsRead(i);
+    int16_t th  = fireThresholdOf(i);
+    bool    on  = fireDetected(i, raw);
+    Serial.printf("[CMD] api%d ADC=%d | baseline=%d | threshold=%d | %s\n",
+                  i + 1, raw, fireBase[i], th, on ? "API TERDETEKSI" : "aman");
+  }
+}
+
+void handleSerialCommand(String cmd) {
+  cmd.trim();
+  cmd.toUpperCase();
+  if (cmd == "GAS")  { cmdGas();  return; }
+  if (cmd == "SUHU") { cmdSuhu(); return; }
+  if (cmd == "API")  { cmdApi();  return; }
+  Serial.printf("[CMD] Perintah tidak dikenal: \"%s\" (tersedia: GAS, SUHU, API)\n", cmd.c_str());
+}
+
+void taskSerial(void *) {
+  String buf;
+  buf.reserve(32);
+  for (;;) {
+    while (Serial.available()) {
+      char ch = (char)Serial.read();
+      if (ch == '\n' || ch == '\r') {
+        buf.trim();
+        if (buf.length() > 0) handleSerialCommand(buf);
+        buf = "";
+      } else if (buf.length() < 31) {
+        buf += ch;
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(50));
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   bootMs = millis();
@@ -1266,10 +1346,12 @@ void setup() {
   pinMode(PIN_RELAY_SPR1, OUTPUT); pinMode(PIN_RELAY_SPR2, OUTPUT);
   pinMode(PIN_RELAY_SPR3, OUTPUT); pinMode(PIN_RELAY_SPR4, OUTPUT);
   pinMode(PIN_RELAY_FAN,  OUTPUT);
+  pinMode(PIN_RELAY_LAMP, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
   relayWrite(PIN_RELAY_SPR1, false); relayWrite(PIN_RELAY_SPR2, false);
   relayWrite(PIN_RELAY_SPR3, false); relayWrite(PIN_RELAY_SPR4, false);
   relayWrite(PIN_RELAY_FAN, false);
+  relayWrite(PIN_RELAY_LAMP, false);   // relay OFF → kontak NC tertutup → lampu ON (normal)
   digitalWrite(PIN_BUZZER, BUZZER_ACTIVE_HIGH ? LOW : HIGH);
 
   analogReadResolution(12);
@@ -1382,6 +1464,8 @@ void setup() {
     Serial.println("[RTOS] Task Layar (core 0) berjalan");
   }
   Serial.println("[RTOS] Task Kontrol (core 1) & Komunikasi (core 0) berjalan");
+  xTaskCreatePinnedToCore(taskSerial, "SerialCmd", 4096, NULL, 1, NULL, 0);
+  Serial.println("[CMD] Monitor Serial siap — kirim: GAS | SUHU | API");
 }
 
 void loop() {

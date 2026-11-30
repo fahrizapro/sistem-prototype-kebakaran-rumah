@@ -19,6 +19,7 @@ import { SettingsModal } from '@/components/SettingsModal';
 import { InfoModal } from '@/components/InfoModal';
 import { EventLogModal } from '@/components/EventLogModal';
 import { DeviceManagerModal } from '@/components/DeviceManagerModal';
+import { SerialMonitorModal } from '@/components/SerialMonitorModal';
 import {
   Flame3D,
   Home3D,
@@ -30,11 +31,12 @@ import {
   Scroll3D,
   Chip3D,
   Bell3D,
+  Terminal3D,
 } from './components/icons';
 import { Menu, ChevronLeft, X, ShieldOff, Plus } from 'lucide-react';
 import { TelegramModal } from './components/TelegramModal';
 
-type Modal = null | 'settings' | 'info' | 'log' | 'devices' | 'telegram';
+type Modal = null | 'settings' | 'info' | 'log' | 'devices' | 'telegram' | 'serial';
 
 function App() {
   const [view, setView] = useState<'welcome' | 'dashboard'>('welcome');
@@ -430,6 +432,7 @@ function App() {
         <TelegramModal open={modal === 'telegram'} onClose={() => setModal(null)} />
         <InfoModal open={modal === 'info'} onClose={() => setModal(null)} settings={settings} />
         <EventLogModal open={modal === 'log'} onClose={() => setModal(null)} />
+        <SerialMonitorModal open={modal === 'serial'} onClose={() => setModal(null)} />
       </div>
     );
   }
@@ -574,6 +577,7 @@ function App() {
       <TelegramModal open={modal === 'telegram'} onClose={() => setModal(null)} />
       <InfoModal open={modal === 'info'} onClose={() => setModal(null)} settings={settings} />
       <EventLogModal open={modal === 'log'} onClose={() => setModal(null)} />
+      <SerialMonitorModal open={modal === 'serial'} onClose={() => setModal(null)} />
     </div>
   );
 }
@@ -651,6 +655,12 @@ function DrawerMenu({
             label="Log Kejadian"
             desc="Riwayat peristiwa sistem"
             onClick={() => navigate('log')}
+          />
+          <DrawerItem
+            icon={<Terminal3D className="w-6 h-6" />}
+            label="Monitor Serial"
+            desc="Kirim perintah GAS / SUHU / API"
+            onClick={() => navigate('serial')}
           />
           <DrawerItem
             icon={<Chip3D className="w-6 h-6" />}

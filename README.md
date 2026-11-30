@@ -163,7 +163,7 @@ graph TB
 | 4 | **DS18B20** | Suhu ruangan digital (bus OneWire, resolusi 12-bit) | GPIO 4 (pull-up 4,7 kΩ ke 3,3V) |
 | 5 | **MQ-2** | Deteksi asap (kurva LPG datasheet) | GPIO 1 (ADC1_CH0) via divider 10k/10k |
 | 6 | **MQ-6** | Deteksi gas LPG | GPIO 2 (ADC1_CH1) via divider 10k/10k |
-| 7 | **Relay 5-Channel 5V** | Penggerak sprinkler 1–4 + kipas blower | GPIO 10–14 (IN1–IN5) |
+| 7 | **Relay 6-Channel 5V** | Penggerak sprinkler 1–4, kipas blower, lampu | GPIO 10–15 (IN1–IN6) |
 | 8 | **Buzzer + Transistor BC548** | Alarm denyut saat BAHAYA | GPIO 5 (buzzer aktif-HIGH) |
 | 9 | **Catu Daya 5V** | ESP32, relay, modul MQ (heater) | — |
 
@@ -183,6 +183,7 @@ graph TB
 | 💧 Relay Sprinkler 3 | **GPIO 12** | Digital Output | relay IN3 |
 | 💧 Relay Sprinkler 4 | **GPIO 13** | Digital Output | relay IN4 |
 | 🌀 Relay Kipas (fan1) | **GPIO 14** | Digital Output | relay IN5 |
+| 💡 Relay Lampu | **GPIO 15** | Digital Output | relay IN6 — lampu di kontak **NC** |
 | 📺 OLED SDA (SSD1306) | **GPIO 8** | I2C Data (Wire) | satu bus dengan ADS1115 — alamat beda (0x3C vs 0x48) |
 | 📺 OLED SCL (SSD1306) | **GPIO 9** | I2C Clock (Wire) | akses dibagi mutex `i2cMx` antar FreeRTOS task |
 
@@ -192,9 +193,12 @@ graph TB
 |-----------|-----|--------|----|-----|
 | 💧 Relay sprinkler 1–4 | 10–13 | **Active-LOW** | `LOW` (0V) | `HIGH` (3.3V) |
 | 🌀 Relay kipas | 14 | **Active-LOW** | `LOW` (0V) | `HIGH` (3.3V) |
+| 💡 Relay lampu | 15 | **Active-LOW** | `LOW` (0V) | `HIGH` (3.3V) |
 | 🔔 Buzzer (BC548) | 5 | **Active-HIGH** | `HIGH` (3.3V) | `LOW` (0V) |
 
 > Modul relay umum dilengkapi optocoupler dengan logika aktif-LOW (IN = GND → relay ON). Di firmware ini diatur dengan `RELAY_ACTIVE_LOW 1`. Kipas **hanya ON saat BOOST** — saat FLOW relay tetap OFF.
+>
+> 💡 **Lampu di kontak NC:** kondisi normal relay **OFF** → kontak NC tertutup → **lampu ON**. Saat api terdeteksi di titik mana pun → relay **AKTIF** → NC terbuka → **lampu MATI** (`relayWrite(PIN_RELAY_LAMP, fireAny)`).
 
 ---
 
@@ -416,9 +420,14 @@ fireguard-ff7c1-default-rtdb/
 |---------|--------|
 | [ArduinoJson 7.x](https://arduinojson.org/) | Parsing & serialisasi JSON untuk RTDB |
 | [Adafruit ADS1X15](https://github.com/adafruit/Adafruit_ADS1X15) | Driver ADS1115 (sensor api ×4) |
+| [Adafruit BusIO](https://github.com/adafruit/Adafruit_BusIO) | Dependensi I2C/SPI Adafruit |
+| [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library) | Core grafis OLED |
+| [Adafruit SSD1306](https://github.com/adafruit/Adafruit_SSD1306) | Driver OLED 128×32 |
 | [OneWire + DallasTemperature](https://github.com/milesburton/Arduino-Temperature-Control-Library) | DS18B20 |
 | HTTPClient (bawaan core) | PATCH/GET/POST ke RTDB + Telegram Bot API (TLS `setInsecure`, keep-alive) |
 | FreeRTOS (bawaan core) | 2 task pinned-to-core, antree, mutex |
+
+> 📦 **Semua library di atas sudah dibundel** dalam satu file: [`firmware/libraries.zip`](firmware/libraries.zip). Ekstrak ke folder library Arduino (`Documents/Arduino/libraries`) sehingga strukturnya menjadi `.../libraries/ArduinoJson/`, `.../libraries/Adafruit_SSD1306/`, dan seterusnya.
 
 ### 🌐 Stack Web
 
@@ -471,7 +480,7 @@ npm run deploy   # → https://monitoringkebakaranrumah.web.app
 #define FIREBASE_DB_URL  "https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app"
 ```
 
-**2. Library**: install `ArduinoJson`, `Adafruit ADS1X15`, `OneWire`, `DallasTemperature` via Library Manager.
+**2. Library**: cara cepat — ekstrak [`firmware/libraries.zip`](firmware/libraries.zip) ke folder `Documents/Arduino/libraries`. Atau instal manual via Library Manager: `ArduinoJson`, `Adafruit ADS1X15`, `Adafruit BusIO`, `Adafruit GFX Library`, `Adafruit SSD1306`, `OneWire`, `DallasTemperature`.
 
 **3. Wiring**: ikuti [tabel pin](#-tabel-pin-lengkap-esp32-s3) di atas (detail lengkap + diagram ada di `firmware/README.md`).
 
@@ -490,6 +499,38 @@ Task Kontrol & Komunikasi berjalan ✔
 **6. Uji end-to-end**: buka dashboard → device Online → nilai sensor bergerak → coba kontrol sprinkler/kipas → uji tombol **Kirim Uji** Telegram.
 
 > ⚠️ Sensor MQ butuh **warm-up** beberapa menit saat pertama. Kalibrasi `R0` otomatis berjalan 90 detik sejak boot di udara bersih — nilai optimal tampak di Serial `[CAL] MQ2 R0 = …`. Sensor api meng-*baseline* otomatis saat boot: pastikan **udara bersih** saat menyalakan perangkat.
+
+---
+
+## 🖥️ Monitor Serial (perintah `GAS` / `SUHU` / `API`)
+
+Firmware punya task khusus yang membaca perintah teks dari Serial **115200 baud**.
+Perintah dikirim tanpa parameter, diakhiri Enter (case-insensitive):
+
+| Perintah | Keluaran |
+|----------|----------|
+| `GAS` | ADC mentah + tegangan pin/AO + `R0` + **ppm** MQ-2 (asap) & MQ-6 (gas) |
+| `SUHU` | nilai **raw 16-bit** DS18B20 + suhu °C |
+| `API` | ADC ADS1115 4 titik + baseline + threshold + status api per titik |
+
+Semua respons diberi tag `[CMD]`, contoh:
+
+```
+[CMD] ===== GAS: ADC & ppm =====
+[CMD] MQ-2 (asap) ADC=1450 | 0.151 V di pin | 0.302 V di AO | R0=1379 ohm | 4.6 ppm
+[CMD] MQ-6 (gas ) ADC=1449 | 0.151 V di pin | 0.302 V di AO | R0=1481 ohm | 4.6 ppm
+[CMD] ===== SUHU: DS18B20 =====
+[CMD] raw=401 (0x0191) | suhu=25.06 C
+[CMD] ===== API: ADS1115 4 titik =====
+[CMD] api1 ADC=28171 | baseline=28171 | threshold=26171 | aman
+```
+
+Cara mengirim:
+
+- **Web** — menu **Monitor Serial** di drawer (Web Serial API): tombol Hubungkan → pilih port ESP32 → tombol `GAS` / `SUHU` / `API` atau input bebas. Hanya **Chrome/Edge desktop** (butuh HTTPS; situs web.app sudah HTTPS).
+- **Arduino IDE** — Serial Monitor 115200, ketik perintah lalu Enter.
+
+> Satu port COM tidak bisa dipakai dua aplikasi: **tutup Serial Monitor Arduino IDE** sebelum menghubungkan dari web. Menutup modal Monitor Serial otomatis melepaskan port.
 
 ---
 
