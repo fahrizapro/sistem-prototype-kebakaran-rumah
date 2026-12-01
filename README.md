@@ -556,12 +556,88 @@ Cara mengirim — **Serial Monitor Arduino IDE**:
 | ⏱️ Delay kipas | **2 s** | hanya jalur fuzzy asap; api/gas keras → **BOOST langsung** |
 | ⏱️ Durasi kipas | **30 s** | durasi BOOST setelah pemicu hilang |
 
-### 🧮 Fuzzy Mamdani (kipas)
+### 🧮 Fuzzy Mamdani (kipas & sprinkler)
 
-- **Input**: suhu (aman 35 °C / bahaya 55 °C), asap (rendah 400 / tinggi 600 ppm), gas (rendah 500 / tinggi 2000 ppm)
-- **Himpunan**: 3 per input (aman–waspada–bahaya / rendah–sedang–tinggi) dengan overlap ¼ rentang
-- **Rule**: 3 × 3 × 3 = **27 rule** (MIN agregasi antar-input, MAX antar-rule)
-- **Output**: defuzzifikasi diskrit → **OFF / FLOW (relay off) / BOOST (relay on)**, bobot `fuzzy_fan_flow = 50`
+**Input & himpunan** (nilai default, bisa diubah di Pengaturan):
+
+| Input | Himpunan | Nilai (μ = 1 penuh) | Daerah transisi |
+|-------|----------|---------------------|-----------------|
+| 🌡️ Suhu | AMAN | ≤ **35 °C** | 35 → 40 °C turun |
+| | WASPADA | puncak **45 °C** | 35 → 45 naik, 45 → 55 turun |
+| | BAHAYA | ≥ **55 °C** | 50 → 55 naik |
+| 💨 Asap (MQ-2) | RENDAH | ≤ **400 ppm** | 400 → 450 turun |
+| | SEDANG | puncak **500 ppm** | 400 → 500 naik, 500 → 600 turun |
+| | TINGGI | ≥ **600 ppm** | 550 → 600 naik |
+| 🧪 Gas (MQ-6) | RENDAH | ≤ **500 ppm** | 500 → 875 turun |
+| | SEDANG | puncak **1.250 ppm** | 500 → 1.250 naik, 1.250 → 2.000 turun |
+| | TINGGI | ≥ **2.000 ppm** | 1.625 → 2.000 naik |
+
+Setiap input punya 3 himpunan dengan overlap ¼ rentang (`d = (H−L)/4`). Nilai
+keanggotaan dihitung dengan kurva trapesium/segitiga, lalu tiap rule memakai
+**MIN** (AND) antar-input dan **MAX** antar-rule.
+
+**27 rule** (baris = suhu & gas, kolom = asap). `F` = FLOW, `B` = BOOST,
+`B+S` = BOOST + sprinkler:
+
+| Suhu | Gas | Asap RENDAH | Asap SEDANG | Asap TINGGI |
+|------|-----|-------------|-------------|-------------|
+| 🟢 AMAN | RENDAH | F | F | B |
+| 🟢 AMAN | SEDANG | F | B | B |
+| 🟢 AMAN | TINGGI | B | B | B |
+| 🟡 WASPADA | RENDAH | F | F | B |
+| 🟡 WASPADA | SEDANG | B | B | B |
+| 🟡 WASPADA | TINGGI | B | B | B |
+| 🔴 BAHAYA | RENDAH | B | B | **B+S** |
+| 🔴 BAHAYA | SEDANG | **B+S** | **B+S** | **B+S** |
+| 🔴 BAHAYA | TINGGI | **B+S** | **B+S** | **B+S** |
+
+- **Output kipas**: `BOOST` jika bobot BOOST > bobot FLOW; `FLOW` jika bobot FLOW > 0 dan mode idle = flow; selain itu `OFF`.
+- **Sprinkler** ikut menyala bila ada rule `B+S` yang aktif (tetap menunggu `sprinkler_delay`).
+- **Bedakan dari level BAHAYA:** tabel fuzzy ini mengatur **modulasi** kipas/sprinkler. Level BAHAYA (buzzer, Telegram, auto-switch) memakai ambang keras: asap **1.000 ppm**, gas **2.000 ppm**, suhu **50 °C**, atau api terdeteksi.
+
+### 📈 Ringkasan Pembacaan Sensor MQ (ADC → ppm)
+
+MQ-2 dan MQ-6 memakai **rantai rumus yang sama**, hanya beda konstanta.
+
+| Langkah | Rumus | Arti sederhana |
+|---------|-------|----------------|
+| 1 | `Vadc = mV ÷ 1000` | Tegangan di pin ADC (hasil `analogReadMilliVolts`) |
+| 2 | `Vout = Vadc × 2` | Tegangan asli modul MQ (pembagi 10k+10k membagi 2) |
+| 3 | `Rs = RL × (5 − Vout) ÷ Vout` | Resistansi sensor — makin banyak gas, Rs makin kecil |
+| 4 | `ratio = Rs ÷ R0` | Perbandingan terhadap udara bersih (≈10 saat bersih) |
+| 5 | `ppm = A × ratio^B` | Konversi ke ppm, lalu di-clamp 0–10.000 ppm |
+
+| Konstanta | 💨 MQ-2 (asap) | 🧪 MQ-6 (gas LPG) | Keterangan |
+|-----------|----------------|-------------------|------------|
+| `RL` efektif | **1.818 Ω** | **952 Ω** | RL modul (2k / 1k) ∥ pembagi 20k |
+| `R0` | **1.379 Ω** | **1.481 Ω** | Rs saat udara bersih (hasil kalibrasi) |
+| `A` | **116,6** | **1.009,13** | Skala kurva LPG datasheet |
+| `B` | **−2,769** | **−2,35** | Kemiringan kurva (negatif) |
+| Rentang | 0–10.000 ppm | 0–10.000 ppm | Hasil akhir di-clamp |
+
+**Contoh saat udara bersih** (angka kalibrasi perangkat Anda):
+
+| Sensor | Vadc | Vout | Rs | Rs/R0 | ppm |
+|--------|------|------|----|-------|-----|
+| MQ-2 | 295,7 mV | 0,591 V | 13,55 kΩ | 9,83 | ≈ 0,2 ppm |
+| MQ-6 | 151,0 mV | 0,302 V | 14,81 kΩ | 10,0 | ≈ 4,5 ppm |
+
+**Cara membaca cepat:**
+
+| Kondisi | Vout | Rs | Rs/R0 | ppm |
+|---------|------|----|-------|-----|
+| Udara bersih | rendah | tinggi | ≈ 10 | ≈ 0 |
+| Ada asap/gas | **naik** | **turun** | **< 1** | **naik cepat** |
+
+| Rs/R0 | MQ-2 (ppm) | MQ-6 (ppm) |
+|-------|-----------|-----------|
+| 10 | ≈ 0 | ≈ 5 |
+| 1 | ≈ 117 | ≈ 1.009 |
+| 0,5 | ≈ 792 | ≈ 5.136 |
+| 0,25 | ≈ 5.400 | > 10.000 (clamp) |
+
+> Intinya: **gas/asap naik → Vout naik → Rs turun → Rs/R0 mengecil → ppm membesar**.
+> Nilai `R0` hanya perlu dikalibrasi ulang bila modul diganti atau sudah sangat lama.
 
 ### 🛡️ Aturan Mode Manual
 
