@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<title>Tabel Fuzzy — Sistem Prototype Kebakaran Rumah</title>
+<style>
+  @page { size: A4; margin: 13mm 13mm 11mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #1f2937;
+    font-size: 10pt;
+    line-height: 1.35;
+  }
+  h1 { font-size: 17pt; margin: 0 0 2px; color: #0f172a; letter-spacing: -0.2px; }
+  .sub { font-size: 8.5pt; color: #64748b; margin: 0 0 12px; }
+  h2 {
+    font-size: 11.5pt; margin: 14px 0 6px; color: #0f172a;
+    padding-left: 8px; border-left: 4px solid #ef4444;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #d1d5db; padding: 4px 6px; vertical-align: middle; }
+  thead th {
+    background: #0f172a; color: #fff; font-size: 8.8pt; font-weight: 600;
+    text-align: center;
+  }
+  tbody td { font-size: 9pt; }
+  tbody tr:nth-child(even) td { background: #f8fafc; }
+  .center { text-align: center; }
+  .nowrap { white-space: nowrap; }
+  .lvl { font-weight: 700; white-space: nowrap; }
+  .aman { color: #047857; }
+  .waspada { color: #b45309; }
+  .bahaya { color: #b91c1c; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+  .dot-aman { background: #10b981; }
+  .dot-waspada { background: #f59e0b; }
+  .dot-bahaya { background: #ef4444; }
+  .F { background: #eff6ff !important; color: #1d4ed8; font-weight: 700; }
+  .B { background: #fff7ed !important; color: #c2410c; font-weight: 700; }
+  .BS { background: #fef2f2 !important; color: #b91c1c; font-weight: 800; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 8.8pt; margin: 7px 0 0; color: #334155; }
+  .legend span b { font-family: Consolas, monospace; }
+  .note {
+    margin-top: 12px; padding: 8px 10px; background: #fffbeb;
+    border: 1px solid #fcd34d; border-left: 4px solid #f59e0b;
+    border-radius: 4px; font-size: 8.8pt; color: #78350f;
+  }
+  .foot { margin-top: 12px; font-size: 7.8pt; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 5px; }
+  .kecil { font-size: 8.6pt; color: #475569; margin: 3px 0 6px; }
+</style>
+</head>
+<body>
+
+  <h1>Tabel Fuzzy — Sistem Prototype Kebakaran Rumah</h1>
+  <p class="sub">Rule base Mamdani 27 aturan untuk kipas &amp; sprinkler · ESP32-S3 · Default pengaturan</p>
+
+  <h2>1. Input &amp; Himpunan Fuzzy</h2>
+  <p class="kecil">Setiap input punya 3 himpunan dengan overlap ¼ rentang: <b>d = (H − L) / 4</b>. Nilai μ (derajat keanggotaan) 0–1.</p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:16%">Input</th>
+        <th style="width:16%">Himpunan</th>
+        <th style="width:30%">Nilai penuh (μ = 1)</th>
+        <th style="width:38%">Daerah transisi</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td rowspan="3" class="nowrap"><b>Suhu</b> (°C)</td><td class="aman">AMAN</td><td class="center">≤ 35 °C</td><td>35 → 40 turun</td></tr>
+      <tr><td class="waspada">WASPADA</td><td class="center">puncak 45 °C</td><td>35 → 45 naik, 45 → 55 turun</td></tr>
+      <tr><td class="bahaya">BAHAYA</td><td class="center">≥ 55 °C</td><td>50 → 55 naik</td></tr>
+
+      <tr><td rowspan="3" class="nowrap"><b>Asap MQ-2</b> (ppm)</td><td class="aman">RENDAH</td><td class="center">≤ 400 ppm</td><td>400 → 450 turun</td></tr>
+      <tr><td class="waspada">SEDANG</td><td class="center">puncak 500 ppm</td><td>400 → 500 naik, 500 → 600 turun</td></tr>
+      <tr><td class="bahaya">TINGGI</td><td class="center">≥ 600 ppm</td><td>550 → 600 naik</td></tr>
+
+      <tr><td rowspan="3" class="nowrap"><b>Gas MQ-6</b> (ppm)</td><td class="aman">RENDAH</td><td class="center">≤ 500 ppm</td><td>500 → 875 turun</td></tr>
+      <tr><td class="waspada">SEDANG</td><td class="center">puncak 1.250 ppm</td><td>500 → 1.250 naik, 1.250 → 2.000 turun</td></tr>
+      <tr><td class="bahaya">TINGGI</td><td class="center">≥ 2.000 ppm</td><td>1.625 → 2.000 naik</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2. Rule Base 27 Aturan</h2>
+  <p class="kecil">Baris = suhu &amp; gas, kolom = asap. Setiap sel adalah keputusan rule untuk kombinasi tersebut.</p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:18%">Suhu</th>
+        <th style="width:18%">Gas (MQ-6)</th>
+        <th>Asap RENDAH</th>
+        <th>Asap SEDANG</th>
+        <th>Asap TINGGI</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="lvl aman"><span class="dot dot-aman"></span>AMAN</td>
+        <td class="center">RENDAH</td>
+        <td class="center F">F</td><td class="center F">F</td><td class="center B">B</td>
+      </tr>
+      <tr>
+        <td class="lvl aman"><span class="dot dot-aman"></span>AMAN</td>
+        <td class="center">SEDANG</td>
+        <td class="center F">F</td><td class="center B">B</td><td class="center B">B</td>
+      </tr>
+      <tr>
+        <td class="lvl aman"><span class="dot dot-aman"></span>AMAN</td>
+        <td class="center">TINGGI</td>
+        <td class="center B">B</td><td class="center B">B</td><td class="center B">B</td>
+      </tr>
+      <tr>
+        <td class="lvl waspada"><span class="dot dot-waspada"></span>WASPADA</td>
+        <td class="center">RENDAH</td>
+        <td class="center F">F</td><td class="center F">F</td><td class="center B">B</td>
+      </tr>
+      <tr>
+        <td class="lvl waspada"><span class="dot dot-waspada"></span>WASPADA</td>
+        <td class="center">SEDANG</td>
+        <td class="center B">B</td><td class="center B">B</td><td class="center B">B</td>
+      </tr>
+      <tr>
+        <td class="lvl waspada"><span class="dot dot-waspada"></span>WASPADA</td>
+        <td class="center">TINGGI</td>
+        <td class="center B">B</td><td class="center B">B</td><td class="center B">B</td>
+      </tr>
+      <tr>
+        <td class="lvl bahaya"><span class="dot dot-bahaya"></span>BAHAYA</td>
+        <td class="center">RENDAH</td>
+        <td class="center B">B</td><td class="center B">B</td><td class="center BS">B+S</td>
+      </tr>
+      <tr>
+        <td class="lvl bahaya"><span class="dot dot-bahaya"></span>BAHAYA</td>
+        <td class="center">SEDANG</td>
+        <td class="center BS">B+S</td><td class="center BS">B+S</td><td class="center BS">B+S</td>
+      </tr>
+      <tr>
+        <td class="lvl bahaya"><span class="dot dot-bahaya"></span>BAHAYA</td>
+        <td class="center">TINGGI</td>
+        <td class="center BS">B+S</td><td class="center BS">B+S</td><td class="center BS">B+S</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="legend">
+    <span><b>F</b> = FLOW (kipas pelan, relay OFF)</span>
+    <span><b>B</b> = BOOST (kipas kencang, relay ON)</span>
+    <span><b>B+S</b> = BOOST + Sprinkler menyala</span>
+  </div>
+
+  <h2>3. Cara Inferensi</h2>
+  <p class="kecil" style="margin-bottom:0">
+    <b>Fuzzifikasi</b> → hitung μ tiap himpunan · <b>Antecedent</b> → MIN (AND) dari 3 input ·
+    <b>Agregasi</b> → MAX antar-rule · <b>Defuzzifikasi diskrit</b> →
+    kipas <b>BOOST</b> jika bobot BOOST &gt; bobot FLOW; <b>FLOW</b> jika bobot FLOW &gt; 0 dan mode idle = flow; selain itu <b>OFF</b>.
+    Sprinkler menyala bila ada rule <b>B+S</b> yang aktif (tetap menunggu <i>sprinkler_delay</i>).
+  </p>
+
+  <div class="note">
+    <b>Bedakan dari level BAHAYA.</b> Tabel fuzzy ini mengatur <b>modulasi</b> kipas/sprinkler.
+    Level BAHAYA (buzzer, Telegram, auto-switch aktuator) memakai ambang keras:
+    asap <b>1.000 ppm</b>, gas <b>2.000 ppm</b>, suhu <b>50 °C</b>, atau api terdeteksi di salah satu titik.
+  </div>
+
+  <div class="foot">
+    Sumber: <i>firmware/fireguard_esp32/fireguard_esp32.ino</i> (RULES) dan <i>src/lib/db.ts</i> (evalFuzzy) —
+    Sistem Prototype Kebakaran Rumah · monitoringkebakaranrumah.web.app
+  </div>
+
+</body>
+</html>

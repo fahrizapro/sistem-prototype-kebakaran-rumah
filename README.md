@@ -595,6 +595,8 @@ keanggotaan dihitung dengan kurva trapesium/segitiga, lalu tiap rule memakai
 - **Sprinkler** ikut menyala bila ada rule `B+S` yang aktif (tetap menunggu `sprinkler_delay`).
 - **Bedakan dari level BAHAYA:** tabel fuzzy ini mengatur **modulasi** kipas/sprinkler. Level BAHAYA (buzzer, Telegram, auto-switch) memakai ambang keras: asap **1.000 ppm**, gas **2.000 ppm**, suhu **50 °C**, atau api terdeteksi.
 
+> 📄 **Versi cetak (PDF):** [`public/tabel-fuzzy.pdf`](public/tabel-fuzzy.pdf) — juga tersedia di https://monitoringkebakaranrumah.web.app/tabel-fuzzy.pdf
+
 ### 📈 Ringkasan Pembacaan Sensor MQ (ADC → ppm)
 
 MQ-2 dan MQ-6 memakai **rantai rumus yang sama**, hanya beda konstanta.
