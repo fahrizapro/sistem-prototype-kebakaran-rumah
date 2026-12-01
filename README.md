@@ -641,6 +641,13 @@ MQ-2 dan MQ-6 memakai **rantai rumus yang sama**, hanya beda konstanta.
 > Intinya: **gas/asap naik → Vout naik → Rs turun → Rs/R0 mengecil → ppm membesar**.
 > Nilai `R0` hanya perlu dikalibrasi ulang bila modul diganti atau sudah sangat lama.
 
+> 📄 **Dokumen lengkap (PDF, 6 halaman):** [`public/perhitungan-sensor-mq.pdf`](public/perhitungan-sensor-mq.pdf) — juga tersedia di https://monitoringkebakaranrumah.web.app/perhitungan-sensor-mq.pdf
+>
+> Isinya: prinsip sensor &amp; rangkaian pembagi, kurva sensitivitas asli dari datasheet MQ-2/MQ-6,
+> grafik log-log hasil persamaan firmware, contoh perhitungan langkah demi langkah, tabel
+> ADC → ppm, peta status, serta perbandingan dan panduan kalibrasi `R0`.
+> Sumber HTML + generator: [`docs/build_mq_pdf.py`](docs/build_mq_pdf.py) → `docs/mq-calculation.html`.
+
 ### 🛡️ Aturan Mode Manual
 
 | Mode | Perilaku | Relay |
