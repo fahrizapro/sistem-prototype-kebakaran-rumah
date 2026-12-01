@@ -1262,10 +1262,9 @@ void taskLayar(void *) {
     drawMainScreen(inf);
   }
 }
-
 // =====================================================================
-//  MONITOR SERIAL — perintah teks dari Serial Monitor Arduino ATAU
-//  menu "Monitor Serial" di web (Web Serial API, 115200 baud).
+//  MONITOR SERIAL — perintah teks dari Serial Monitor Arduino IDE
+//  (Tools → Serial Monitor, 115200 baud, line ending Newline).
 //  Perintah (tanpa parameter, case-insensitive, diakhiri Enter):
 //    GAS   → ADC mentah + tegangan + ppm MQ-2 (asap) & MQ-6 (gas)
 //    SUHU  → nilai raw 16-bit DS18B20 + suhu °C
