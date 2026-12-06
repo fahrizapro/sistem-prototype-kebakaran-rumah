@@ -1,4 +1,4 @@
-# Simulasi Fuzzy di MATLAB
+# Simulasi Fuzzy Mamdani di MATLAB
 
 Folder ini berisi simulasi **Fuzzy Mamdani 27 rule** untuk kipas & sprinkler
 pada *Sistem Prototype Kebakaran Rumah*. Logikanya **sama persis** dengan:
@@ -12,9 +12,14 @@ Tidak memerlukan **Fuzzy Logic Toolbox** — cukup MATLAB dasar.
 
 | File | Fungsi |
 |------|--------|
-| `mq_membership.m` | Fuzzifikasi: 1 nilai → derajat keanggotaan `[rendah sedang tinggi]` |
-| `fuzzy_fireguard.m` | Mesin Mamdani: MIN antar-input → MAX antar-rule → keputusan kipas & sprinkler |
-| `demo_fuzzy_fireguard.m` | Demo: contoh keputusan, tabel 27 rule, kurva keanggotaan, peta keputusan, permukaan bobot |
+| `fuzzy_params.m` | Parameter default (batas himpunan, mode idle) |
+| `fuzzy_rules.m` | Rule base 3×3×3 (27 rule) + nama himpunan |
+| `mq_membership.m` | Fuzzifikasi: 1 nilai → `[rendah sedang tinggi]` |
+| `fuzzy_fireguard.m` | Mesin Mamdani: MIN → MAX → keputusan kipas & sprinkler |
+| `fuzzy_mamdani_detail.m` | Semua hasil antara: μ, α tiap rule, agregasi, centroid |
+| `print_fuzzy_detail.m` | Cetak perhitungan lengkap satu kasus, langkah demi langkah |
+| `demo_fuzzy_fireguard.m` | Demo: contoh keputusan, tabel 27 rule, kurva, peta keputusan |
+| `tabel_fuzzy_mamdani.m` | Membuat 3 tabel + simpan CSV/XLSX |
 
 ## Cara menjalankan
 
@@ -22,32 +27,87 @@ Di MATLAB:
 
 ```matlab
 cd docs/matlab
-demo_fuzzy_fireguard
+demo_fuzzy_fireguard        % grafik + tabel 27 rule
+tabel_fuzzy_mamdani         % perhitungan lengkap + tabel CSV/XLSX
 ```
 
-Atau panggil mesinnya langsung:
+Perhitungan satu kasus:
 
 ```matlab
-[fan, wFlow, wBoost, sprinkler] = fuzzy_fireguard(30, 300, 400)
-% fan = 'flow', wFlow = 1, wBoost = 0, sprinkler = false
-
-[fan, wFlow, wBoost, sprinkler] = fuzzy_fireguard(65, 1200, 4000)
-% fan = 'boost', wFlow = 0, wBoost = 1, sprinkler = true
+print_fuzzy_detail(58, 350, 700)
 ```
 
-## Output yang diharapkan
+Atau ambil hasil antaranya:
 
-Contoh keputusan:
+```matlab
+d = fuzzy_mamdani_detail(58, 350, 700);
+disp(d.mu)          % derajat keanggotaan
+disp(d.rules)       % 27 rule + alpha
+disp(d.active)      % rule yang aktif saja
+d.wFlow, d.wBoost, d.fan, d.sprinkler, d.crisp
+```
 
-| Kondisi | Suhu | Asap | Gas | wFlow | wBoost | Kipas | Sprinkler |
-|---------|-----:|-----:|----:|------:|-------:|-------|-----------|
-| udara bersih | 30 | 300 | 400 | 1,00 | 0,00 | flow | mati |
-| asap sedang | 32 | 550 | 600 | 0,50 | 0,13 | flow | mati |
-| gas LPG tinggi | 33 | 400 | 2600 | 0,00 | 1,00 | boost | mati |
-| suhu tinggi | 58 | 350 | 700 | 0,00 | 0,47 | boost | **nyala** |
-| kebakaran | 65 | 1200 | 4000 | 0,00 | 1,00 | boost | **nyala** |
+## Tahapan Mamdani yang dihitung
 
-Tabel 27 rule (diuji tepat di puncak tiap himpunan):
+1. **Fuzzifikasi** — setiap input diubah menjadi derajat keanggotaan
+   `[rendah sedang tinggi]`. Overlap `d = (H − L)/4`; puncak himpunan tengah
+   `M = (L + H)/2`.
+2. **Evaluasi rule** — untuk 27 rule:
+   `α = MIN(μ_suhu, μ_asap, μ_gas)`.
+3. **Agregasi** — `wFlow = MAX(α rule FLOW)`,
+   `wBoost = MAX(α rule BOOST / BOOST+sprinkler)`.
+   Sprinkler menyala bila ada rule `B+S` dengan `α > 0`.
+4. **Defuzzifikasi** — sistem memakai **diskrit/argmax**:
+   `BOOST` jika `wBoost > wFlow`; `FLOW` jika `wFlow > 0` dan mode idle `flow`;
+   selain itu `OFF`.
+   Sebagai cross-check, script juga menampilkan **centroid pada output singleton**
+   `FLOW = 1`, `BOOST = 2`:
+   `crisp = (1·wFlow + 2·wBoost) / (wFlow + wBoost)`.
+   Hasilnya ekuivalen: `crisp > 1,5` ⇔ `wBoost > wFlow`.
+
+## Contoh perhitungan lengkap
+
+Kasus **suhu 58 °C, asap 350 ppm, gas 700 ppm**:
+
+```text
+1) FUZZIFIKASI
+   Suhu x = 58.00 | L = 35.00 H = 55.00 M = 45.00 d = 5.00
+        mu: AMAN = 0.000 | WASPADA = 0.000 | BAHAYA = 1.000
+   Asap x = 350.00 | L = 400.00 H = 600.00 M = 500.00 d = 50.00
+        mu: RENDAH = 1.000 | SEDANG = 0.000 | TINGGI = 0.000
+   Gas  x = 700.00 | L = 500.00 H = 2000.00 M = 1250.00 d = 375.00
+        mu: RENDAH = 0.467 | SEDANG = 0.267 | TINGGI = 0.000
+
+2) EVALUASI RULE (alpha = MIN)
+   No 7   Gas RENDAH  Suhu BAHAYA  Asap RENDAH  alpha = 0.467  BOOST
+   No 16  Gas SEDANG  Suhu BAHAYA  Asap RENDAH  alpha = 0.267  BOOST + sprinkler
+
+3) AGREGASI
+   wFlow  = 0.000
+   wBoost = 0.467
+   Sprinkler = NYALA
+
+4) DEFUZZIFIKASI
+   centroid = (1*0.000 + 2*0.467) / (0.000 + 0.467) = 2.000
+   Centroid 2.000 -> BOOST
+   Kipas = BOOST | Sprinkler = NYALA
+```
+
+## Output tabel
+
+`tabel_fuzzy_mamdani` menampilkan dan menyimpan:
+
+| Tabel | Isi | File |
+|-------|-----|------|
+| Tabel 1 | 27 rule pada titik puncak himpunan | `output/tabel_27_rule.csv` |
+| Tabel 2 | Ringkasan perhitungan 5 kasus (μ, wFlow, wBoost, centroid, keputusan) | `output/tabel_perhitungan.csv` |
+| Tabel 3 | Rule aktif untuk setiap kasus (No, α, konsekuen) | `output/tabel_rule_aktif.csv` |
+| Tabel 4 | α seluruh 27 rule untuk contoh 58 °C / 350 ppm / 700 ppm | `output/tabel_alpha_contoh.csv` |
+
+Tabel 1–3 juga digabung ke `output/tabel_fuzzy_mamdani.xlsx` (3 sheet) bila
+MATLAB mendukung penulisan XLSX.
+
+### Tabel 1 — 27 rule
 
 | Suhu | Gas | Asap RENDAH | Asap SEDANG | Asap TINGGI |
 |------|-----|-------------|-------------|-------------|
@@ -63,33 +123,35 @@ Tabel 27 rule (diuji tepat di puncak tiap himpunan):
 
 `F` = FLOW, `B` = BOOST, `B+S` = BOOST + sprinkler.
 
+### Tabel 2 — contoh ringkasan
+
+| Kondisi | Suhu | Asap | Gas | wFlow | wBoost | Centroid | Kipas | Sprinkler |
+|---------|-----:|-----:|----:|------:|-------:|---------:|-------|-----------|
+| udara bersih | 30 | 300 | 400 | 1,000 | 0,000 | 1,000 | FLOW | mati |
+| asap sedang | 32 | 550 | 600 | 0,500 | 0,133 | 1,211 | FLOW | mati |
+| gas LPG tinggi | 33 | 400 | 2600 | 0,000 | 1,000 | 2,000 | BOOST | mati |
+| suhu tinggi | 58 | 350 | 700 | 0,000 | 0,467 | 2,000 | BOOST | **nyala** |
+| kebakaran | 65 | 1200 | 4000 | 0,000 | 1,000 | 2,000 | BOOST | **nyala** |
+
 ## Mengubah parameter
 
-Semua batas himpunan bisa diubah lewat struct `p`:
-
 ```matlab
-p = struct( ...
-    'temp_aman',    35, ...
-    'temp_bahaya',  55, ...
-    'smoke_rendah', 400, ...
-    'smoke_tinggi', 600, ...
-    'gas_rendah',   500, ...
-    'gas_tinggi',   2000, ...
-    'fan_idle_mode', 'flow');   % 'flow' atau 'off'
+p = fuzzy_params();
+p.temp_bahaya  = 60;
+p.gas_tinggi   = 2500;
 
-[fan, wF, wB, spr, mu] = fuzzy_fireguard(45, 500, 1250, p);
+[fan, wF, wB, spr, mu, crisp] = fuzzy_fireguard(58, 350, 700, p);
+print_fuzzy_detail(58, 350, 700, p);
 ```
 
-Nilai default di atas sama dengan `DEFAULT_SETTINGS` di web. Bila `fan_idle_mode`
-diubah ke `'off'`, kipas hanya menyala saat ada rule BOOST/FLOW yang aktif.
+Nilai default sama dengan `DEFAULT_SETTINGS` di web. Bila `fan_idle_mode`
+diubah ke `'off'`, kipas hanya menyala saat ada rule BOOST yang aktif
+(FLOW tidak menyalakan kipas).
 
 ## Catatan
 
-- `wFlow` dan `wBoost` adalah hasil agregasi **MAX** dari bobot tiap rule.
-- Kipas **BOOST** bila `wBoost > wFlow`; **FLOW** bila `wFlow > 0` dan mode idle
-  `flow`; selain itu **OFF**.
-- Sprinkler **nyala** bila ada rule `B+S` yang bobotnya > 0 (di firmware tetap
-  menunggu `sprinkler_delay`).
+- `wFlow`/`wBoost` adalah hasil agregasi **MAX** dari bobot tiap rule.
+- Sprinkler di firmware tetap menunggu `sprinkler_delay` sebelum relay menyala.
 - Ingin tampilan interaktif `ruleview`, `plotmf`, atau `gensurf` dari Fuzzy Logic
-  Toolbox? File `.fis` bisa dibuatkan terpisah — mesin di folder ini tetap menjadi
-  acuan angka yang dipakai firmware.
+  Toolbox? File `.fis` bisa dibuatkan terpisah — mesin di folder ini tetap
+  menjadi acuan angka yang dipakai firmware.

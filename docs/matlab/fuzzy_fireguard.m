@@ -1,16 +1,14 @@
-function [fan, wFlow, wBoost, sprinkler, mu] = fuzzy_fireguard(temp, smoke, gas, p)
+function [fan, wFlow, wBoost, sprinkler, mu, crisp] = fuzzy_fireguard(temp, smoke, gas, p)
 %FUZZY_FIREGUARD  Mesin fuzzy Mamdani kipas & sprinkler (identik firmware).
 %
 %   [fan, wFlow, wBoost, sprinkler, mu] = fuzzy_fireguard(temp, smoke, gas)
-%   [fan, wFlow, wBoost, sprinkler, mu] = fuzzy_fireguard(temp, smoke, gas, p)
+%   [fan, wFlow, wBoost, sprinkler, mu, crisp] = fuzzy_fireguard(temp, smoke, gas, p)
 %
 %   Masukan:
 %     temp  : suhu (degC)
 %     smoke : asap MQ-2 (ppm)
 %     gas   : gas MQ-6 (ppm)
-%     p     : struct parameter (opsional):
-%             temp_aman, temp_bahaya, smoke_rendah, smoke_tinggi,
-%             gas_rendah, gas_tinggi, fan_idle_mode ('flow' atau 'off')
+%     p     : struct parameter (opsional), lihat fuzzy_params()
 %
 %   Keluaran:
 %     fan       : 'off' | 'flow' | 'boost'
@@ -19,6 +17,7 @@ function [fan, wFlow, wBoost, sprinkler, mu] = fuzzy_fireguard(temp, smoke, gas,
 %     sprinkler : true / false
 %     mu        : struct .temp/.smoke/.gas, masing-masing 1x3
 %                 [rendah sedang tinggi]
+%     crisp     : centroid singletons FLOW=1, BOOST=2 (0 jika tidak ada rule)
 %
 %   Contoh:
 %     [fan,wF,wB,spr] = fuzzy_fireguard(30, 300, 400)    % fan = 'flow'
@@ -32,19 +31,14 @@ function [fan, wFlow, wBoost, sprinkler, mu] = fuzzy_fireguard(temp, smoke, gas,
 %   'off' karena setiap rule pasti menghasilkan FLOW atau BOOST.
 
 if nargin < 4 || isempty(p)
-    p = default_params();
+    p = fuzzy_params();
 end
 
 muT = mq_membership(temp,  p.temp_aman,  p.temp_bahaya);
 muS = mq_membership(smoke, p.smoke_rendah, p.smoke_tinggi);
 muG = mq_membership(gas,   p.gas_rendah,  p.gas_tinggi);
 
-% Rule base: R(baris = suhu, kolom = asap, halaman = gas)
-%   F = FLOW, B = BOOST, S = BOOST + sprinkler
-R = repmat('F', 3, 3, 3);
-R(:,:,1) = ['FFB'; 'FFB'; 'BBS'];   % gas RENDAH
-R(:,:,2) = ['FBB'; 'BBB'; 'SSS'];   % gas SEDANG
-R(:,:,3) = ['BBB'; 'BBB'; 'SSS'];   % gas TINGGI
+[R, ~] = fuzzy_rules();
 
 wFlow     = 0;
 wBoost    = 0;
@@ -78,18 +72,14 @@ else
     fan = 'off';
 end
 
-mu = struct('temp', muT, 'smoke', muS, 'gas', muG);
+% Centroid pada output singleton FLOW=1, BOOST=2.
+% Nilai ini ekuivalen dengan argmax di atas:
+%   crisp > 1.5  <=>  wBoost > wFlow
+if wFlow + wBoost > 0
+    crisp = (1 * wFlow + 2 * wBoost) / (wFlow + wBoost);
+else
+    crisp = 0;
 end
 
-% ------------------------------------------------------------------------
-function p = default_params()
-%DEFAULT_PARAMS  Nilai default, sama dengan DEFAULT_SETTINGS di web.
-p = struct( ...
-    'temp_aman',    35, ...
-    'temp_bahaya',  55, ...
-    'smoke_rendah', 400, ...
-    'smoke_tinggi', 600, ...
-    'gas_rendah',   500, ...
-    'gas_tinggi',   2000, ...
-    'fan_idle_mode', 'flow');
+mu = struct('temp', muT, 'smoke', muS, 'gas', muG);
 end

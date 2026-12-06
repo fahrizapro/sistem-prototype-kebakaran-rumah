@@ -10,14 +10,7 @@
 
 clear; clc; close all;
 
-P = struct( ...
-    'temp_aman',    35, ...
-    'temp_bahaya',  55, ...
-    'smoke_rendah', 400, ...
-    'smoke_tinggi', 600, ...
-    'gas_rendah',   500, ...
-    'gas_tinggi',   2000, ...
-    'fan_idle_mode', 'flow');
+P = fuzzy_params();
 
 %% 1) Contoh keputusan pada beberapa kondisi ---------------------------------
 fprintf('\n=== 1. Contoh keputusan ===\n');
@@ -154,7 +147,11 @@ ylabel('Gas MQ-6 (ppm)');
 zlabel('wBoost - wFlow');
 title('Asap 550 ppm: nilai > 0 berarti kipas BOOST');
 
-%% 6) (Opsional) simpan gambar ---------------------------------------------
+%% 6) Perhitungan lengkap satu kasus ---------------------------------------
+fprintf('\n=== 6. Perhitungan lengkap: suhu 58 C, asap 350 ppm, gas 700 ppm ===\n');
+print_fuzzy_detail(58, 350, 700, P);
+
+%% 7) (Opsional) simpan gambar ---------------------------------------------
 % if ~exist('fig', 'dir'), mkdir('fig'); end
 % print(figure(2), '-dpng', '-r150', fullfile('fig','peta_keputusan.png'));
 % print(figure(3), '-dpng', '-r150', fullfile('fig','permukaan_bobot.png'));
