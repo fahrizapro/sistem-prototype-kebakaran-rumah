@@ -354,7 +354,7 @@ fireguard-ff7c1-default-rtdb/
 │
 ├── 📂 docs/
 │   ├── 📄 FIREBASE_SETUP.md         # Panduan setup project Firebase
-│   ├── 📂 matlab/                   # Simulasi fuzzy Mamdani + tabel (tanpa toolbox)
+│   ├── 📂 matlab/                   # Simulasi fuzzy Mamdani (sederhana + lanjutan)
 │   └── 📂 legacy/                   # Arsip (tidak dipakai runtime)
 │       ├── 📂 supabase/             # Skema database versi lama (pra-Firebase)
 │       └── 📂 bolt-scaffold/        # Sisa template generator awal
@@ -598,7 +598,7 @@ keanggotaan dihitung dengan kurva trapesium/segitiga, lalu tiap rule memakai
 
 > 📄 **Versi cetak (PDF):** [`public/tabel-fuzzy.pdf`](public/tabel-fuzzy.pdf) — juga tersedia di https://monitoringkebakaranrumah.web.app/tabel-fuzzy.pdf
 
-> 🧪 **Simulasi MATLAB:** folder [`docs/matlab/`](docs/matlab/) berisi mesin fuzzy yang identik dengan firmware/web, lengkap dengan **perhitungan langkah demi langkah** (fuzzifikasi → 27 rule → agregasi → defuzzifikasi) dan **tabel CSV/XLSX**. Cukup jalankan `jalankan_semua` (atau `print_fuzzy_detail(58,350,700)` / `tabel_fuzzy_mamdani`) — **tanpa Fuzzy Logic Toolbox**. Panduan lengkap: [`docs/matlab/README.md`](docs/matlab/README.md).
+> 🧪 **Simulasi MATLAB (versi sederhana):** buka [`docs/matlab/`](docs/matlab/), lalu jalankan **`fuzzy_sederhana`** — satu file, satu figure, isinya fungsi keanggotaan → 27 rule → agregasi → defuzzifikasi → hasil. Tanpa Fuzzy Logic Toolbox. Panduan: [`docs/matlab/README.md`](docs/matlab/README.md). Versi lengkap (tabel CSV/XLSX, grafik tambahan): [`docs/matlab/LANJUTAN.md`](docs/matlab/LANJUTAN.md).
 
 ### 📈 Ringkasan Pembacaan Sensor MQ (ADC → ppm)
 
