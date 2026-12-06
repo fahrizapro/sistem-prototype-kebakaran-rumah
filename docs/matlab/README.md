@@ -10,16 +10,12 @@ Satu file, satu figure. Isinya hanya:
 
 Logikanya sama dengan firmware/web, tetapi dibuat sesederhana mungkin.
 
-## File yang perlu dibuka
+## File
 
 | File | Fungsi |
 |------|--------|
-| `fuzzy_sederhana.m` | **Program utama** — semua perhitungan ada di sini |
-| `jalankan_semua.m` | Pintu masuk: cukup jalankan ini |
-| `LANJUTAN.md` | Versi lanjutan (tabel CSV/XLSX, banyak grafik) — **opsional** |
-
-File `.m` lain di folder ini adalah versi lanjutan. Untuk versi sederhana,
-**tidak perlu dibuka**.
+| `fuzzy_prototype_kebakaran.m` | **Program utama** — semua perhitungan ada di sini |
+| `fuzzy_prototype_kebakaran.rar` | Arsip file yang sama (opsional) |
 
 ## Cara menjalankan
 
@@ -33,13 +29,7 @@ cd('D:\FAHRIZA\JOKI\Kebakaran\WEB\project\docs\matlab')
 3. Jalankan:
 
 ```matlab
-jalankan_semua
-```
-
-atau langsung:
-
-```matlab
-fuzzy_sederhana
+fuzzy_prototype_kebakaran
 ```
 
 ## Yang muncul
@@ -61,23 +51,9 @@ fuzzy_sederhana
 5) HASIL (kipas + sprinkler)
 ```
 
-## Contoh hasil
-
-Untuk input **58 °C / 350 ppm / 700 ppm**:
-
-| Tahap | Hasil |
-|-------|-------|
-| μ Suhu | AMAN 0,000 · WASPADA 0,000 · BAHAYA **1,000** |
-| μ Asap | RENDAH **1,000** · SEDANG 0,000 · TINGGI 0,000 |
-| μ Gas | RENDAH 0,467 · SEDANG 0,267 · TINGGI 0,000 |
-| Rule aktif | No. 7 α=0,467 BOOST; No. 16 α=0,267 BOOST+SPR |
-| Agregasi | wFlow = 0,000 · wBoost = 0,467 |
-| Defuzzifikasi | crisp = (1·0 + 2·0,467) / 0,467 = **2,000** |
-| Hasil | Kipas **BOOST** · Sprinkler **NYALA** |
-
 ## Mengubah input
 
-Edit bagian `2) INPUT` di `fuzzy_sederhana.m`:
+Edit bagian `2) INPUT` di `fuzzy_prototype_kebakaran.m`:
 
 ```matlab
 temp  = 58;    % suhu (C)
@@ -93,6 +69,20 @@ smoke_rendah = 400;   smoke_tinggi = 600;
 gas_rendah   = 500;   gas_tinggi   = 2000;
 fan_idle_flow = true;
 ```
+
+## Contoh hasil
+
+Untuk input **58 °C / 350 ppm / 700 ppm**:
+
+| Tahap | Hasil |
+|-------|-------|
+| μ Suhu | AMAN 0,000 · WASPADA 0,000 · BAHAYA **1,000** |
+| μ Asap | RENDAH **1,000** · SEDANG 0,000 · TINGGI 0,000 |
+| μ Gas | RENDAH 0,467 · SEDANG 0,267 · TINGGI 0,000 |
+| Rule aktif | No. 7 α=0,467 BOOST; No. 16 α=0,267 BOOST+SPR |
+| Agregasi | wFlow = 0,000 · wBoost = 0,467 |
+| Defuzzifikasi | crisp = (1·0 + 2·0,467) / 0,467 = **2,000** |
+| Hasil | Kipas **BOOST** · Sprinkler **NYALA** |
 
 ## Rumus singkat
 
@@ -110,10 +100,6 @@ fan_idle_flow = true;
 
 | Gejala | Solusi |
 |--------|--------|
-| `Undefined function 'fuzzy_sederhana'` | Current Folder belum di `docs/matlab`. Jalankan `cd` ke folder itu. |
-| `Undefined function 'jalankan_semua'` | Sama — folder `docs/matlab` belum aktif. |
+| `Undefined function 'fuzzy_prototype_kebakaran'` | Current Folder belum di `docs/matlab`. Jalankan `cd` ke folder itu. |
 | `Local function ... not supported` | MATLAB terlalu lama (< R2016b). Upgrade. |
-| Grafik tidak muncul | Jalankan `fuzzy_sederhana` lagi. |
-
-> Ingin versi lengkap (tabel CSV/XLSX, peta keputusan, permukaan bobot)?
-> Lihat [`LANJUTAN.md`](LANJUTAN.md).
+| Grafik tidak muncul | Jalankan `fuzzy_prototype_kebakaran` lagi. |

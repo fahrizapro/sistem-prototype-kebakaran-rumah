@@ -1,8 +1,8 @@
-%% FUZZY_SEDERHANA
+%% FUZZY_PROTOTYPE_KEBAKARAN
 %  Simulasi Fuzzy Mamdani sederhana — Sistem Prototype Kebakaran Rumah.
 %
 %  Jalankan:
-%     fuzzy_sederhana
+%     fuzzy_prototype_kebakaran
 %
 %  Isi:
 %     1) Parameter dan input
@@ -27,9 +27,9 @@ gas_tinggi   = 2000;  % >= 2000 ppm : TINGGI
 fan_idle_flow = true; % true = kipas FLOW saat idle
 
 %% 2) INPUT YANG DIHITUNG -----------------------------------------------
-temp  = 58;    % suhu (C)
-smoke = 350;   % asap MQ-2 (ppm)
-gas   = 700;   % gas MQ-6 (ppm)
+temp  = 28;    % suhu (C)
+smoke = 35;   % asap MQ-2 (ppm)
+gas   = 70;   % gas MQ-6 (ppm)
 
 %% 3) FUNGSI KEANGGOTAAN ------------------------------------------------
 muT = mf3(temp,  temp_aman,  temp_bahaya);    % [AMAN WASPADA BAHAYA]
