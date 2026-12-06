@@ -597,6 +597,8 @@ keanggotaan dihitung dengan kurva trapesium/segitiga, lalu tiap rule memakai
 
 > 📄 **Versi cetak (PDF):** [`public/tabel-fuzzy.pdf`](public/tabel-fuzzy.pdf) — juga tersedia di https://monitoringkebakaranrumah.web.app/tabel-fuzzy.pdf
 
+> 🧪 **Simulasi MATLAB:** folder [`docs/matlab/`](docs/matlab/) berisi mesin fuzzy yang identik dengan firmware/web (`mq_membership.m`, `fuzzy_fireguard.m`, `demo_fuzzy_fireguard.m`) dan bisa dijalankan **tanpa Fuzzy Logic Toolbox**. Panduan: [`docs/matlab/README.md`](docs/matlab/README.md).
+
 ### 📈 Ringkasan Pembacaan Sensor MQ (ADC → ppm)
 
 MQ-2 dan MQ-6 memakai **rantai rumus yang sama**, hanya beda konstanta.
