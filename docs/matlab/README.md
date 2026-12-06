@@ -19,25 +19,83 @@ Tidak memerlukan **Fuzzy Logic Toolbox** — cukup MATLAB dasar.
 | `fuzzy_mamdani_detail.m` | Semua hasil antara: μ, α tiap rule, agregasi, centroid |
 | `print_fuzzy_detail.m` | Cetak perhitungan lengkap satu kasus, langkah demi langkah |
 | `demo_fuzzy_fireguard.m` | Demo: contoh keputusan, tabel 27 rule, kurva, peta keputusan |
-| `tabel_fuzzy_mamdani.m` | Membuat 3 tabel + simpan CSV/XLSX |
+| `tabel_fuzzy_mamdani.m` | Membuat 4 tabel + simpan CSV/XLSX |
+| `jalankan_semua.m` | Pintu masuk: jalankan demo + tabel + contoh perhitungan sekaligus |
 
-## Cara menjalankan
+## Cara menjalankan lengkap
 
-Di MATLAB:
+### 1) Siapkan MATLAB
+
+- MATLAB **R2016b atau lebih baru** (agar local function di script didukung).
+- **Tidak perlu Fuzzy Logic Toolbox** — cukup MATLAB dasar.
+- Bisa juga memakai **MATLAB Online** (lihat bagian bawah).
+
+### 2) Buka folder `docs/matlab`
+
+Di MATLAB, ubah **Current Folder** ke folder `docs/matlab`, atau ketik di
+Command Window:
 
 ```matlab
-cd docs/matlab
-demo_fuzzy_fireguard        % grafik + tabel 27 rule
-tabel_fuzzy_mamdani         % perhitungan lengkap + tabel CSV/XLSX
+cd('D:\FAHRIZA\JOKI\Kebakaran\WEB\project\docs\matlab')
 ```
 
-Perhitungan satu kasus:
+Sesuaikan path dengan lokasi proyek Anda. Cek bahwa file sudah terbaca:
 
 ```matlab
-print_fuzzy_detail(58, 350, 700)
+pwd
+dir *.m
 ```
 
-Atau ambil hasil antaranya:
+Harus muncul 9 file `.m` (termasuk `jalankan_semua.m`).
+
+### 3) Jalankan semua dengan satu perintah
+
+```matlab
+jalankan_semua
+```
+
+Perintah ini menjalankan berurutan:
+
+1. `demo_fuzzy_fireguard` → grafik keanggotaan, peta keputusan, permukaan bobot.
+2. `tabel_fuzzy_mamdani` → 4 tabel + simpan CSV/XLSX.
+3. `print_fuzzy_detail(58,350,700)` → contoh perhitungan langkah demi langkah.
+
+Hasil tabel ada di folder:
+
+```text
+docs/matlab/output/
+├── tabel_27_rule.csv
+├── tabel_perhitungan.csv
+├── tabel_rule_aktif.csv
+├── tabel_alpha_contoh.csv
+└── tabel_fuzzy_mamdani.xlsx
+```
+
+### 4) Menjalankan bagian tertentu
+
+```matlab
+print_fuzzy_detail(58, 350, 700)   % perhitungan satu kasus
+tabel_fuzzy_mamdani                % tabel + CSV/XLSX
+demo_fuzzy_fireguard               % grafik + tabel 27 rule
+```
+
+Perhitungan dengan nilai lain:
+
+```matlab
+print_fuzzy_detail(30, 300, 400)   % udara bersih
+print_fuzzy_detail(65, 1200, 4000) % kebakaran
+```
+
+Mengubah parameter:
+
+```matlab
+p = fuzzy_params();
+p.temp_bahaya = 60;
+p.gas_tinggi  = 2500;
+print_fuzzy_detail(58, 350, 700, p);
+```
+
+Mengambil hasil antaranya:
 
 ```matlab
 d = fuzzy_mamdani_detail(58, 350, 700);
@@ -46,6 +104,28 @@ disp(d.rules)       % 27 rule + alpha
 disp(d.active)      % rule yang aktif saja
 d.wFlow, d.wBoost, d.fan, d.sprinkler, d.crisp
 ```
+
+### 5) Memakai MATLAB Online
+
+1. Buka <https://matlab.mathworks.com> dan login.
+2. Upload folder `docs/matlab` ke MATLAB Drive.
+3. Buka folder tersebut di MATLAB Online (Current Folder).
+4. Jalankan `jalankan_semua`.
+
+### 6) Troubleshooting
+
+| Gejala | Penyebab & solusi |
+|--------|-------------------|
+| `Undefined function 'fuzzy_params'` | Current Folder belum di `docs/matlab`. Jalankan `cd` ke folder itu, atau `addpath(pwd)`. |
+| `Undefined function 'jalankan_semua'` | Sama — folder `docs/matlab` belum aktif. |
+| `Undefined function 'tabel_fuzzy_mamdani'` | File `.m` tidak ada / folder salah. Cek `dir *.m`. |
+| Gagal menulis `.xlsx` | Excel tidak tersedia atau file sedang dibuka. CSV tetap tersimpan; tutup Excel lalu ulangi. |
+| `Local function ... not supported` | MATLAB terlalu lama (< R2016b). Upgrade MATLAB. |
+| Grafik tidak muncul | Jalankan `demo_fuzzy_fireguard` lagi; pastikan tidak ada `close all` setelahnya. |
+| Angka berbeda dari web/firmware | Pastikan parameter `fuzzy_params` sama dengan Pengaturan di web. |
+
+> Catatan: `jalankan_semua` menjalankan demo lebih dulu, lalu tabel. Jendela
+> grafik tetap terbuka; output tabel terakhir terlihat di Command Window.
 
 ## Tahapan Mamdani yang dihitung
 
